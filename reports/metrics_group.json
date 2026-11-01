@@ -1,0 +1,25 @@
+{
+  "dataset": "group",
+  "rows": {
+    "train": 400000,
+    "valid": 74968,
+    "test": 81933
+  },
+  "base_rate_test": 0.17445961944515642,
+  "calibration_method": "platt",
+  "baseline_logistic": {
+    "roc_auc": 0.7015218367864594,
+    "pr_auc": 0.305681468487123,
+    "brier": 0.13369320654981878
+  },
+  "lightgbm_raw": {
+    "roc_auc": 0.7019306881223544,
+    "pr_auc": 0.3069872158550329,
+    "brier": 0.13362389213909034
+  },
+  "lightgbm_calibrated": {
+    "roc_auc": 0.7019306881223544,
+    "pr_auc": 0.3069872158550329,
+    "brier": 0.13362834382191874
+  }
+}

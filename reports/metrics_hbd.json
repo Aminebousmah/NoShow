@@ -1,0 +1,25 @@
+{
+  "dataset": "hbd",
+  "rows": {
+    "train": 78703,
+    "valid": 18489,
+    "test": 22198
+  },
+  "base_rate_test": 0.4054869808090819,
+  "calibration_method": "platt",
+  "baseline_logistic": {
+    "roc_auc": 0.8018644792542688,
+    "pr_auc": 0.7745923757589956,
+    "brier": 0.1711432828583163
+  },
+  "lightgbm_raw": {
+    "roc_auc": 0.821652796915453,
+    "pr_auc": 0.7846862852673077,
+    "brier": 0.1715403861801482
+  },
+  "lightgbm_calibrated": {
+    "roc_auc": 0.821652796915453,
+    "pr_auc": 0.7846862852673077,
+    "brier": 0.16888640940881366
+  }
+}

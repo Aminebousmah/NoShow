@@ -1,0 +1,7 @@
+feature,value,shap,cancel_probability
+previous_cancellations,2,1.3028272585667213,0.74
+deposit_type,none,0.4793491889762581,0.74
+lead_time,12,0.31626065337524184,0.74
+market_segment,ota,0.3036582544576635,0.74
+total_of_special_requests,0,0.17282160031353658,0.74
+customer_type,transient,0.08434904759319226,0.74
