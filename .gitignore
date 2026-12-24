@@ -10,3 +10,11 @@ mlruns/
 mlflow.db
 .env
 .DS_Store
+dbt/target/
+dbt/logs/
+*.duckdb
+*.duckdb.wal
+.terraform/
+*.tfstate*
+*.tfvars
+dbt/.user.yml

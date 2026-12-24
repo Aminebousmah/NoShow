@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -16,3 +19,54 @@ jobs:
       - run: uv run ruff check .
       - run: uv run mypy src
       - run: uv run pytest -q
+
+  # The whole chain on the published data: SQL features, training, drift, then the container
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - run: uv sync --group dbt
+      - run: uv run python -m noshow.fetch
+      - run: uv run dbt build --profiles-dir .
+        working-directory: dbt
+      - name: SQL and pandas build the same table
+        run: uv run pytest -q tests/test_dbt_parity.py
+      - name: Quick training, fewer trials than the published run
+        run: uv run python -m noshow.train --dataset group --trials 3 --sample 60000
+      - run: uv run python -m noshow.monitor --dataset group --fail-on-alert
+      - run: docker build -t noshow .
+      - name: The container loads the model and answers
+        run: |
+          docker run -d --name api -p 8000:8000 -v "$PWD/artifacts:/app/artifacts:ro" noshow
+          for _ in $(seq 40); do curl -sf http://localhost:8000/health && break; sleep 2; done
+          curl -sf http://localhost:8000/predict -H 'Content-Type: application/json' -d '{
+            "arrival_date": "2025-09-12", "lead_time": 40, "los": 2, "adults": 2, "adr": 95,
+            "market_segment": "ota", "hotel_type": "midscale"
+          }' || (docker logs api; exit 1)
+
+  spark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - run: uv sync --extra spark
+      - run: uv run pytest -q tests/test_spark_score.py
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/gcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -diff
+      - run: terraform init -backend=false
+      - run: terraform validate

@@ -1,4 +1,4 @@
-.PHONY: data train decide report check
+.PHONY: data train decide report monitor features score check
 
 data:
 	uv run python -m noshow.fetch
@@ -14,6 +14,16 @@ decide:
 
 report:
 	uv run python -m noshow.report
+
+monitor:
+	uv run python -m noshow.monitor --dataset group
+	uv run python -m noshow.monitor --dataset hbd
+
+features:
+	cd dbt && uv run --group dbt dbt build --profiles-dir .
+
+score:
+	uv run --extra spark python -m noshow.spark_score --bookings data/raw/bookings.parquet --hotels data/raw/hotels.parquet --out data/scores
 
 check:
 	uv run pytest -q && uv run ruff check . && uv run mypy src
