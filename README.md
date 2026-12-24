@@ -7,6 +7,9 @@ Décision sous incertitude, en deux étapes : estimer pour chaque réservation l
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![LightGBM](https://img.shields.io/badge/LightGBM-4-02569B)
 ![SHAP](https://img.shields.io/badge/SHAP-explications-8A2BE2)
+![dbt](https://img.shields.io/badge/dbt-DuckDB-FF694B?logo=dbt&logoColor=white)
+![PySpark](https://img.shields.io/badge/PySpark-scoring-E25A1C?logo=apachespark&logoColor=white)
+![Google Cloud](https://img.shields.io/badge/Google_Cloud-Terraform-4285F4?logo=googlecloud&logoColor=white)
 ![MLflow](https://img.shields.io/badge/MLflow-suivi-0194E2?logo=mlflow&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-simulateur-FF4B4B?logo=streamlit&logoColor=white)
@@ -96,6 +99,19 @@ La réservation jugée la plus risquée du test, à 74 % de probabilité de ne p
 | Segment | OTA | +0,30 |
 | Demandes spéciales | 0 | +0,17 |
 
+### Le modèle tient-il dans le temps ?
+
+La surveillance compare ce que le modèle score à ce qu'il a appris, puis mesure s'il se trompe davantage. Sur le jeu public, de mai à août 2017 :
+
+| Mois | Dérive du score (PSI) | Taux prédit | Taux observé | Écart |
+|---|---:|---:|---:|---:|
+| Mai | 0,13 | 40,0 % | 43,8 % | −3,8 pts |
+| Juin | 0,09 | 41,4 % | 43,2 % | −1,8 pt |
+| Juillet | 0,21 | 34,7 % | 37,3 % | −2,7 pts |
+| Août | 0,34 | 34,3 % | 36,9 % | −2,6 pts |
+
+Le prix moyen dérive fortement (PSI de 0,93) et le score passe en alerte en août, mais la calibration se dégrade peu. Le modèle sous-estime toutefois l'absence chaque mois. Les deux signaux restent séparés : une dérive demande de regarder, pas de réentraîner à l'aveugle ([ADR 0006](docs/adr/0006-derive.md)).
+
 ## Le modèle de surréservation
 
 Pour une nuit donnée, le nombre de présents suit une loi de Poisson-binomiale, somme de Bernoulli(1 − pᵢ), calculée exactement :
@@ -116,6 +132,9 @@ make data      # télécharge les données et vérifie leurs checksums
 make train     # entraînement, réglage Optuna, calibration, suivi MLflow
 make decide    # rejoue les politiques sur validation puis test
 make report    # régénère les figures
+make monitor   # dérive et calibration, mois par mois
+make features  # table de features en SQL, avec dbt
+make score     # scoring par lot avec PySpark, Java 17 requis
 ```
 
 Prérequis : `uv` et `make`. Les commandes lancées par `make` restent utilisables directement avec `uv run`.
@@ -132,6 +151,9 @@ API : `POST /predict` score une réservation et l'explique, `POST /overbooking` 
 
 - **Anti-fuite.** `reservation_status`, `reservation_status_date`, `assigned_room_type`, `country` et les colonnes modifiées pendant la vie de la réservation sont exclues. Un garde-fou lève une erreur si l'une d'elles entre dans la matrice, et un test le vérifie.
 - **Split temporel.** Le réglage, la calibration et la part de revente sont choisis sur la validation, jamais sur le test.
+- **Deux définitions, un test.** Les features existent en pandas pour l'API et en SQL avec dbt pour l'entrepôt. Un test compare les deux tables ligne à ligne sur les deux jeux ([ADR 0005](docs/adr/0005-features-dbt.md)).
+- **Du service au lot.** Le même modèle sert à l'unité par FastAPI et en masse par PySpark. Un test vérifie que les scores sont identiques. Il a révélé une date décalée d'un jour par un fuseau horaire, corrigée depuis ([ADR 0007](docs/adr/0007-spark-et-gcp.md)).
+- **Le cloud.** `infra/gcp` décrit l'API sur Cloud Run, un job de surveillance chaque nuit, un bucket versionné pour les modèles et une table BigQuery pour les scores, avec un compte de service limité à ces ressources.
 - **Un seul point de décision.** Tout est décidé à J-7 : le modèle ne voit que les réservations encore actives à cette date.
 
 ```
@@ -144,12 +166,16 @@ src/noshow/
   explain.py      SHAP global et par réservation
   overbooking.py  Poisson-binomiale et optimisation
   policy.py       rejeu contrefactuel des politiques
+  monitor.py      dérive et calibration dans le temps
+  spark_score.py  scoring par lot avec PySpark
   api.py          service FastAPI
+dbt/              features en SQL, tests anti-fuite
+infra/gcp/        Terraform : Cloud Run, BigQuery, Cloud Storage
 app/              scoring et simulateur Streamlit
 docs/adr/         décisions d'architecture
 ```
 
-Décisions documentées : [split temporel](docs/adr/0001-split-temporel.md), [fuites](docs/adr/0002-fuites.md), [calibration](docs/adr/0003-calibration.md), [demande dans la décision](docs/adr/0004-decision-et-demande.md).
+Décisions documentées : [split temporel](docs/adr/0001-split-temporel.md), [fuites](docs/adr/0002-fuites.md), [calibration](docs/adr/0003-calibration.md), [demande dans la décision](docs/adr/0004-decision-et-demande.md), [features dbt](docs/adr/0005-features-dbt.md), [dérive](docs/adr/0006-derive.md), [Spark et Google Cloud](docs/adr/0007-spark-et-gcp.md).
 
 ## Limites
 
@@ -158,6 +184,7 @@ Décisions documentées : [split temporel](docs/adr/0001-split-temporel.md), [fu
 - **Une nuit à la fois.** Un séjour de plusieurs nuits est évalué nuit par nuit : un délogement ne coûte rien aux nuits suivantes dans ce modèle.
 - **Indépendance.** Les annulations sont supposées indépendantes. Une grève ou une tempête les rendrait corrélées, et le risque serait sous-estimé.
 - **Jeu public.** Deux hôtels portugais de 2015 à 2017, sans prix concurrents.
+- **Google Cloud jamais déployé.** La configuration Terraform est validée en CI, mais aucun projet n'est rattaché. Rien n'écrit encore dans la table BigQuery.
 - **Coût du délogement.** Il est fixé à la main. Sa valeur réelle, réputation comprise, change la conclusion.
 
 ## Sources

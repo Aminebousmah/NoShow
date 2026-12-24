@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: ml_booking_features
+    description: One row per booking still active seven days before arrival.
+    columns:
+      - name: booking_id
+        tests: [not_null, unique]
+      - name: dataset
+        tests:
+          - accepted_values: { values: [group, hbd] }
+      - name: split
+        tests:
+          - accepted_values: { values: [train, valid, test, unused] }
+      - name: not_present
+        tests: [not_null]
+      - name: adr
+        tests: [not_null]
+      - name: arrival_dow
+        tests:
+          - accepted_values: { values: [0, 1, 2, 3, 4, 5, 6], quote: false }
+  - name: fct_absence_rate
+    columns:
+      - name: absence_rate
+        tests: [not_null]
+
+unit_tests:
+  - name: only_bookings_known_on_decision_day
+    description: A booking made too late, refused, or cancelled before the decision is left out.
+    model: ml_booking_features
+    given:
+      - input: ref('stg_group__bookings')
+        rows:
+          - { booking_id: kept, arrival_date: 2025-03-20, lead_time: 30, accepted: true, cancel_date: null }
+          - { booking_id: cancelled_after, arrival_date: 2025-03-20, lead_time: 30, accepted: true, cancel_date: 2025-03-13 }
+          - { booking_id: cancelled_before, arrival_date: 2025-03-20, lead_time: 30, accepted: true, cancel_date: 2025-03-12 }
+          - { booking_id: too_late, arrival_date: 2025-03-20, lead_time: 6, accepted: true, cancel_date: null }
+          - { booking_id: refused, arrival_date: 2025-03-20, lead_time: 30, accepted: false, cancel_date: null }
+      - input: ref('stg_public__bookings')
+        rows: []
+    expect:
+      rows:
+        - { booking_id: kept, split: valid, arrival_dow: 3, arrival_weekend: false }
+        - { booking_id: cancelled_after, split: valid, arrival_dow: 3, arrival_weekend: false }

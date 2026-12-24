@@ -1,0 +1,7 @@
+noshow:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('NOSHOW_DUCKDB', 'noshow.duckdb') }}"
+      threads: 4
