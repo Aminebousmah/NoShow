@@ -17,6 +17,8 @@ Décision sous incertitude, en deux étapes : estimer pour chaque réservation l
 
 > **Données fictives pour la décision.** Le groupe hôtelier et ses réservations viennent du générateur de [HotelForecast](https://github.com/Aminebousmah/HotelForecast). Le classifieur est aussi évalué sur un jeu public de vrais hôtels, pour vérifier ses scores hors du monde simulé.
 
+**Sommaire** : [Le duo HotelForecast + NoShow](#le-duo-hotelforecast--noshow) · [Résultats de la décision](#résultats-de-la-décision) · [Résultats du classifieur](#résultats-du-classifieur) · [Le modèle de surréservation](#le-modèle-de-surréservation) · [Démarrage](#démarrage) · [Comment c'est construit](#comment-cest-construit) · [Limites](#limites)
+
 ## Le duo HotelForecast + NoShow
 
 | | HotelForecast | NoShow |
